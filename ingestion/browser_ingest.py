@@ -1,4 +1,5 @@
 import json
+from dataclasses import dataclass
 from typing import Any
 
 from claude_agent_sdk import (
@@ -11,11 +12,19 @@ from claude_agent_sdk import (
 from core.agents_config import load_model, load_prompt
 from core.models import Place
 from core.place_cache import save_places
+from ingestion.filters import category_from_detail
 from ingestion.mcp_config import (
     chrome_devtools_mcp_server,
     cleanup_chrome_debug,
     require_chrome_debug,
 )
+
+
+@dataclass
+class IngestResult:
+    places: list[Place]
+    total_scraped: int
+    kept: int
 
 
 def _tool_result_text(content: str | list[dict[str, Any]] | None) -> str:
@@ -48,7 +57,7 @@ def _extract_json_array(text: str) -> list[dict[str, Any]]:
     raise ValueError(f"Unbalanced JSON array in tool output: {text[:200]!r}")
 
 
-async def ingest_google_maps_list(trip_id: str, list_name: str) -> list[Place]:
+async def ingest_google_maps_list(trip_id: str, list_name: str) -> IngestResult:
     """Drive a real Chrome instance (via chrome-devtools-mcp, attached to the
     debug profile copy from scripts/launch_chrome_debug.sh) to read a Google
     Maps saved list into this trip's place-cache.
@@ -64,10 +73,38 @@ async def ingest_google_maps_list(trip_id: str, list_name: str) -> list[Place]:
             model=load_model("ingestion"),
             system_prompt=load_prompt("ingestion").replace("{list_name}", list_name),
             mcp_servers={"chrome-devtools": chrome_devtools_mcp_server()},
-            # Single-user, read-only task — see README "Security notes".
-            # Not a precedent for the future Booker.
+            # `tools` (not `allowed_tools`!) is what actually restricts which
+            # tools exist for the agent — allowed_tools only controls
+            # auto-approval on top of whatever `tools` makes available, and
+            # defaults to the full Claude Code built-in set (Bash, Write,
+            # Edit, Task, ...) if left unset. A live run confirmed this the
+            # hard way: with tools unset, this "read-only" agent actually had
+            # Bash/Write/Edit access the whole time. `tools=[]` disables all
+            # built-ins, leaving only what chrome-devtools-mcp (--slim)
+            # exposes: navigate / evaluate / screenshot.
+            tools=[],
+            # Ignore project/user .mcp.json and any other ambient MCP servers
+            # (a live run picked up an unrelated Gmail MCP server from this
+            # machine's Claude config) — only the server passed above.
+            strict_mcp_config=True,
+            allowed_tools=[
+                "mcp__chrome-devtools__navigate",
+                "mcp__chrome-devtools__evaluate",
+            ],
+            disallowed_tools=["mcp__chrome-devtools__screenshot"],
+            # Now genuinely scoped to two read-only browser tools (see above)
+            # rather than the full built-in toolset — see README "Security
+            # notes". Still not a precedent for the future Booker.
             permission_mode="bypassPermissions",
-            max_turns=40,
+            # Generous: a live run against a real (large) saved list showed
+            # scrolling alone can take dozens of turns before the list
+            # stabilizes, on top of the turns spent locating the right
+            # scrollable container and the final extraction call.
+            max_turns=150,
+            # Safety net on top of --slim: a legitimately large (but valid)
+            # evaluate result shouldn't crash the whole run the way the
+            # default 1MB cap did on the first live test.
+            max_buffer_size=10 * 1024 * 1024,
         )
 
         raw_entries: list[dict[str, Any]] = []
@@ -97,15 +134,26 @@ async def ingest_google_maps_list(trip_id: str, list_name: str) -> list[Place]:
                 "may need adjusting here on first run)."
             )
 
-        places = [
-            Place.from_scraped(
-                name=entry["name"],
-                maps_url=entry["href"],
-                notes=entry.get("notes"),
+        places: list[Place] = []
+        for entry in raw_entries:
+            name = entry.get("name")
+            if not name:
+                continue
+            detail = entry.get("detail")
+            places.append(
+                Place.from_scraped(
+                    name=name,
+                    maps_url=entry.get("href") or None,
+                    category=category_from_detail(detail),
+                    notes=detail,
+                )
             )
-            for entry in raw_entries
-            if entry.get("name") and entry.get("href")
-        ]
-        return save_places(trip_id, places)
+
+        saved = save_places(trip_id, places)
+        return IngestResult(
+            places=saved,
+            total_scraped=len(raw_entries),
+            kept=len(saved),
+        )
     finally:
         cleanup_chrome_debug()

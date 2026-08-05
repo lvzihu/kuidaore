@@ -10,6 +10,7 @@ from core.place_cache import load_places, set_pinned
 from core.settings_store import load_settings, save_settings
 from core.trip_store import create_trip
 from ingestion.browser_ingest import ingest_google_maps_list
+from ingestion.curate_japan_list import curate_japan_list, curation_status
 
 
 def cmd_new_trip(args: argparse.Namespace) -> None:
@@ -35,10 +36,29 @@ def cmd_settings_set_list_name(args: argparse.Namespace) -> None:
 
 def cmd_ingest(args: argparse.Namespace) -> None:
     list_name = args.list_name or load_settings().list_name
-    places = asyncio.run(ingest_google_maps_list(args.trip_id, list_name))
-    print(f"Ingested {len(places)} places into trip {args.trip_id}:")
-    for place in places:
+    result = asyncio.run(ingest_google_maps_list(args.trip_id, list_name))
+    print(
+        f"Scraped {result.total_scraped} entries from '{list_name}' — "
+        f"saved {result.kept} places into trip {args.trip_id}."
+    )
+    for place in result.places:
         print(f"  - {place.name} ({place.id})")
+
+
+def cmd_curate_japan_list(args: argparse.Namespace) -> None:
+    if args.status:
+        print(curation_status(args.source_list, args.destination_list).summary())
+        return
+    result = asyncio.run(
+        curate_japan_list(
+            source_list=args.source_list,
+            destination_list=args.destination_list,
+            apply=args.apply,
+            batch_size=args.batch_size,
+            max_batches=args.max_batches,
+        )
+    )
+    print(result.summary())
 
 
 def cmd_places(args: argparse.Namespace) -> None:
@@ -95,6 +115,29 @@ def build_parser() -> argparse.ArgumentParser:
     p_ingest.add_argument("--trip-id", required=True)
     p_ingest.add_argument("--list-name", default=None, help="defaults to settings.list_name")
     p_ingest.set_defaults(func=cmd_ingest)
+
+    p_curate = sub.add_parser(
+        "curate-japan-list",
+        help="one-time, resumable migration of Japan food places from Starred places",
+    )
+    p_curate.add_argument("--source-list", default="Starred places")
+    p_curate.add_argument("--destination-list", default="Japan List")
+    p_curate.add_argument("--batch-size", type=int, default=10)
+    p_curate.add_argument(
+        "--max-batches",
+        type=int,
+        default=1,
+        help="batches to run before stopping (default 1; use 0 for all)",
+    )
+    p_curate.add_argument(
+        "--status", action="store_true", help="show checkpoint status without Chrome"
+    )
+    p_curate.add_argument(
+        "--apply",
+        action="store_true",
+        help="allow writes to Google Maps; without this flag only scans candidates",
+    )
+    p_curate.set_defaults(func=cmd_curate_japan_list)
 
     p_places = sub.add_parser("places")
     p_places.add_argument("--trip-id", required=True)

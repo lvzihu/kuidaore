@@ -26,13 +26,44 @@ def require_chrome_debug() -> None:
             f"Run `{LAUNCH_SCRIPT_HINT}` first (it quits Chrome, copies your "
             f"profile, and relaunches it in debug mode), then retry."
         )
+    _ensure_page_target()
+
+
+def _ensure_page_target() -> None:
+    """chrome-devtools-mcp attaches to whatever page targets exist at the
+    moment it connects. A freshly launched debug Chrome can briefly have
+    zero — a live run found only extension background pages/service
+    workers (MetaMask, etc.) with no normal tab yet, and every navigate/
+    evaluate call then failed with "Command failed with no output" because
+    the MCP server never had a page to act on. Creating a real page target
+    ourselves before the agent (and therefore chrome-devtools-mcp) ever
+    connects removes that race entirely."""
+    targets = httpx.get(f"http://127.0.0.1:{DEBUG_PORT}/json", timeout=2.0).json()
+    if any(t.get("type") == "page" for t in targets):
+        return
+    httpx.put(f"http://127.0.0.1:{DEBUG_PORT}/json/new?about:blank", timeout=2.0)
 
 
 def chrome_devtools_mcp_server() -> dict:
     return {
         "type": "stdio",
         "command": "npx",
-        "args": ["chrome-devtools-mcp@latest", "--browserUrl", f"http://127.0.0.1:{DEBUG_PORT}"],
+        "args": [
+            "chrome-devtools-mcp@latest",
+            "--browserUrl",
+            f"http://127.0.0.1:{DEBUG_PORT}",
+            # Exposes only navigate / evaluate / screenshot (confirmed by a
+            # live run's tool list — the full mode's docs name these
+            # differently, e.g. navigate_page/evaluate_script, but --slim's
+            # actual tool names are the short ones). Deliberately excludes
+            # take_snapshot and friends — a full accessibility-tree snapshot
+            # of a page like Google Maps is easily multiple MB, which blew
+            # the SDK's control-protocol message buffer (a hard 1MB cap) on
+            # the first live run ("JSON message exceeded maximum buffer
+            # size"). Ingestion only uses navigate + evaluate (see
+            # ingestion/browser_ingest.py's `tools=[]` + `allowed_tools`).
+            "--slim",
+        ],
     }
 
 

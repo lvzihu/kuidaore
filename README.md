@@ -57,6 +57,31 @@ It only exists for the duration of one ingestion run. The future Booker
 (not built yet) is expected to follow the same pattern rather than treat
 this copy as reusable long-lived state.
 
+### One-time cleanup of Starred places
+
+Google's built-in **Starred places** is a global everything-list. Use the
+resumable migration command once to build a smaller custom list containing
+only food places whose detail-page address is in Japan:
+
+```bash
+scripts/launch_chrome_debug.sh
+python cli.py curate-japan-list                  # read-only candidate scan
+scripts/launch_chrome_debug.sh
+python cli.py curate-japan-list --apply          # writes one batch of 10, then stops
+python cli.py curate-japan-list --status         # no Chrome needed
+```
+
+Progress is checkpointed under `data/curation/` after every batch. The
+default one-batch limit prevents another unbounded browser run. Relaunch
+debug Chrome and repeat `--apply` to continue, or explicitly use
+`--max-batches 0` to run all remaining batches; already-completed entries
+are skipped. Once every candidate is classified successfully, the command
+automatically changes `settings.list_name` to the short custom list, so
+future `ingest` runs read **Japan List** rather than **Starred places**.
+
+`--apply` is deliberately required because this command changes your real
+Google Maps account. The normal `ingest` command remains read-only.
+
 ## Project layout
 
 - `agents/*.md` — each agent's system prompt, edited as plain markdown
@@ -72,7 +97,17 @@ this copy as reusable long-lived state.
 
 - `.env` is gitignored — never commit API keys.
 - `data/` is gitignored — it's your personal trip/place data, not source.
-- The ingestion agent runs with `permission_mode="bypassPermissions"` —
-  deliberate for this single-user, read-only step (see PRP §3). This is
-  **not** meant to carry over to the future Booker, which submits real
-  bookings/payment and needs a stricter permission gate.
+- The ingestion agent runs with `permission_mode="bypassPermissions"`, but
+  that's only safe because it's paired with `tools=[]` (disables every
+  built-in Claude Code tool — Bash, Write, Edit, Task, everything) and
+  `strict_mcp_config=True` (ignores this machine's other configured MCP
+  servers, e.g. any unrelated ones in your Claude Desktop config). The
+  agent's effective surface is two browser tools (`navigate`, `evaluate`)
+  from the one MCP server explicitly passed in; the slim server's screenshot
+  tool is explicitly denied —
+  see `ingestion/browser_ingest.py`. `bypassPermissions` alone, without
+  `tools=[]`, would leave the full built-in toolset reachable — this was
+  caught on a live test run and is why both are required together, not
+  bypassPermissions on its own. This combination is **not** meant to carry
+  over unexamined to the future Booker, which needs its own scoped tool
+  set for whatever booking-site actions it performs.
