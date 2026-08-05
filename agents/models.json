@@ -1,0 +1,6 @@
+{
+  "curator": "claude-sonnet-5",
+  "planner": "claude-sonnet-5",
+  "booker": "claude-opus-5",
+  "ingestion": "claude-sonnet-5"
+}
