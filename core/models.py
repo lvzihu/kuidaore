@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import hashlib
 import re
-from datetime import date
+from datetime import date, time
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 _CID_RE = re.compile(r"!1s(0x[0-9a-f]+:0x[0-9a-f]+)")
 
@@ -70,6 +70,141 @@ class PriceMixTier(BaseModel):
     max_price_level: int | None = None
 
 
+class CuratedPlan(BaseModel):
+    place_ids: list[str]
+    rationale: str
+    warnings: list[str] = Field(default_factory=list)
+
+
+class CuratorProposal(BaseModel):
+    trip_id: str
+    created_at: str
+    status: Literal["proposed", "approved"] = "proposed"
+    plan: CuratedPlan
+
+
+class ItineraryVisit(BaseModel):
+    place_id: str
+    date: date
+    start_time: time
+    end_time: time
+
+
+class ItineraryPlan(BaseModel):
+    visits: list[ItineraryVisit]
+    rationale: str
+    warnings: list[str] = Field(default_factory=list)
+
+
+class PlannerProposal(BaseModel):
+    trip_id: str
+    created_at: str
+    status: Literal["proposed", "approved"] = "proposed"
+    plan: ItineraryPlan
+
+
+class BookingAvailabilitySlot(BaseModel):
+    date: date
+    start_time: time
+    min_party_size: int | None = Field(default=None, ge=1)
+    max_party_size: int | None = Field(default=None, ge=1)
+
+
+class BookingTask(BaseModel):
+    place_id: str
+    date: date
+    start_time: time
+    party_size: int = Field(ge=1)
+    status: Literal[
+        "pending", "ready", "not_required", "needs_user", "booked", "failed", "canceled"
+    ] = "pending"
+    booking_method: str | None = None
+    reservation_url: str | None = None
+    staging_url: str | None = None
+    confirmation_reference: str | None = None
+    note: str | None = None
+    availability: Literal["unknown", "available", "unavailable", "not_open"] = "unknown"
+    required_fields: list[str] = Field(default_factory=list)
+    selected_course_name: str | None = None
+    selected_course_price_per_person: int | None = None
+    form_staged: bool = False
+    requires_login: bool = False
+    requires_payment: bool = False
+    blockers: list[str] = Field(default_factory=list)
+    available_slots: list[BookingAvailabilitySlot] = Field(default_factory=list)
+    booking_window_end: date | None = None
+    next_release: str | None = None
+    management_url: str | None = None
+    cancellation_reference: str | None = None
+
+
+class BookingRun(BaseModel):
+    trip_id: str
+    created_at: str
+    status: Literal[
+        "prepared", "discovered", "in_progress", "needs_user", "completed", "failed"
+    ] = "prepared"
+    authorized_at: str | None = None
+    tasks: list[BookingTask]
+
+
+class BookingContactProfile(BaseModel):
+    first_name: str = ""
+    last_name: str = ""
+    first_name_kana: str = ""
+    last_name_kana: str = ""
+    phone: str = ""
+    japanese_phone: str = ""
+    email: str = ""
+    first_name_latin: str = ""
+    last_name_latin: str = ""
+    residence_country: str = ""
+    preferred_language: str = "English"
+    postal_code: str = ""
+    prefecture: str = ""
+    city: str = ""
+    address_line: str = ""
+
+    @field_validator(
+        "first_name", "last_name", "first_name_kana", "last_name_kana",
+        "first_name_latin", "last_name_latin", "residence_country",
+        "preferred_language", "postal_code", "prefecture", "city", "address_line",
+    )
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("phone", "japanese_phone")
+    @classmethod
+    def validate_phone(cls, value: str) -> str:
+        value = value.strip()
+        if value and not re.fullmatch(r"[+0-9() .-]{7,25}", value):
+            raise ValueError("Phone number contains unsupported characters.")
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        value = value.strip()
+        if value and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
+            raise ValueError("Enter a valid email address.")
+        return value
+
+    @property
+    def complete(self) -> bool:
+        return all(
+            value.strip()
+            for value in (
+                self.first_name,
+                self.last_name,
+                self.first_name_kana,
+                self.last_name_kana,
+                self.phone,
+                self.email,
+            )
+        )
+
+
 class Trip(BaseModel):
     id: str
     created_at: str
@@ -77,6 +212,7 @@ class Trip(BaseModel):
     end_date: date
     area: str = "Tokyo"
     staying_at: str | None = None
+    party_size: int = Field(default=2, ge=1)
     price_mix: list[PriceMixTier] = Field(default_factory=list)
     pinned_place_ids: list[str] = Field(default_factory=list)
     itinerary: list | None = None  # future — Planner output
@@ -84,7 +220,8 @@ class Trip(BaseModel):
 
 
 class Settings(BaseModel):
-    list_name: str = "Food"
+    list_name: str = "Japan List"
     default_price_mix: list[PriceMixTier] = Field(default_factory=list)
     taste_preferences: list[str] = Field(default_factory=list)
     pace: Literal["relaxed", "moderate", "packed"] = "moderate"
+    booking_course_policy: Literal["cheapest"] = "cheapest"

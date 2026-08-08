@@ -67,6 +67,23 @@ def chrome_devtools_mcp_server() -> dict:
     }
 
 
+def chrome_devtools_inspection_mcp_server() -> dict:
+    """Full DOM/snapshot tools for booking-form inspection.
+
+    Callers must still provide a strict `tools=[]` allowlist. This server
+    intentionally does not decide which interactive tools an agent receives.
+    """
+    return {
+        "type": "stdio",
+        "command": "npx",
+        "args": [
+            "chrome-devtools-mcp@latest",
+            "--browserUrl",
+            f"http://127.0.0.1:{DEBUG_PORT}",
+        ],
+    }
+
+
 def cleanup_chrome_debug() -> None:
     """Kill the debug Chrome instance and wipe the profile copy. Always call
     this after a session that used chrome_devtools_mcp_server() — the copy

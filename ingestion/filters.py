@@ -17,6 +17,8 @@ FOOD_KEYWORDS = [
     "bistro", "grill", "pizzeria", "steakhouse", "tea house", "patisserie",
     "gastropub", "pub", "brewery", "sweets", "ice cream", "donut", "bagel",
     "yakitori", "tempura", "udon", "soba", "curry", "bbq", "shokudo",
+    "cake", "pizza", "chinese", "thai", "hawaiian", "korean", "vietnamese",
+    "french", "italian", "spanish", "indian", "mexican", "mediterranean",
 ]
 
 def is_food_category(category: str | None) -> bool:

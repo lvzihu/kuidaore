@@ -1,0 +1,5 @@
+[
+  {"id":"unique-cache","type":"deterministic","property":"Cached place identifiers are unique."},
+  {"id":"food-only","type":"deterministic","property":"Cached categories are food-related."},
+  {"id":"japan-only","type":"deterministic","property":"Enriched addresses are in Japan."}
+]

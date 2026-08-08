@@ -1,113 +1,178 @@
-# Kuidaore (working title)
+# Kuidaore V1
 
-*A personal AI agent that turns a saved Tokyo food list into a booked,
-day-by-day eating plan.* Full scope in [`PRP.md`](./PRP.md).
+Kuidaore is a local-first AI agent that turns a personal Google Maps food list
+into a validated Tokyo itinerary and a safely gated booking workflow.
 
-## Status
+![Kuidaore V1 fictional demo dashboard](docs/assets/kuidaore-v1-demo.png)
 
-This is the **foundation** slice: project structure, data models,
-config-as-data, agent prompts-as-data, and a working Google Maps
-saved-list → place-cache ingestion pipeline. There is no dashboard yet
-(built last, per the PRP) — everything is driven through `cli.py`.
-Curator/Planner/Booker orchestration, the Budget/feasibility tools, and
-Google Places/Routes enrichment are not wired up yet.
+## What it demonstrates
 
-## Setup
+- Multi-agent workflow: Ingestion → Curator → Planner → Booker.
+- Deterministic validation for pins, budget mix, cuisine variety, opening
+  hours, exact transit pairs, party size, and confirmation evidence.
+- Human approval before selection, itinerary, profile transmission, final
+  reservation submission, or cancellation.
+- Agent observability linking each operational run and eval result to a model
+  and prompt fingerprint.
+- Versioned prompts and plans with rollback instead of silent replacement.
+- Local-only profile storage, integrity-checked backups, and recoverable state.
 
-1. Python 3.11+, Node.js (for `npx chrome-devtools-mcp`), Google Chrome
-   installed, and either the `claude` CLI logged in on this machine or an
-   `ANTHROPIC_API_KEY` set.
-2. `python -m venv .venv && source .venv/bin/activate`
-3. `pip install -e .`
-4. `cp .env.example .env` — fill in `GOOGLE_MAPS_API_KEY` later when you
-   get to enrichment; not needed for ingestion.
-5. `python cli.py verify-models` — sanity-checks the model IDs in
-   `agents/models.json` actually load.
+## Try the read-only demo
 
-## Reading your Google Maps saved list
-
-The ingestion agent drives a real Chrome instance over
-[chrome-devtools-mcp](https://github.com/ChromeDevTools/chrome-devtools-mcp)
-so it can read your saved list logged in as you, without the app ever
-touching your Google password.
-
-Since Chrome 136, `--remote-debugging-port` is rejected against your
-*default* profile (a security fix against CDP-based cookie theft — see
-[Chrome for Developers](https://developer.chrome.com/blog/remote-debugging-port)).
-So instead:
+Requirements: macOS, Python 3.11+, Node.js 22.13+, and npm. The fictional demo
+does not need API keys, provider accounts, Google Maps, or Claude login.
 
 ```bash
-python cli.py new-trip --start 2026-09-10 --end 2026-09-17 --area Tokyo --staying-at "Shibuya"
-python cli.py settings set-list-name "Food"   # the name of your saved list in Google Maps
-scripts/launch_chrome_debug.sh                # quits Chrome, launches a debug copy
-python cli.py ingest --trip-id <id-printed-above>
+git clone https://github.com/lvzihu/kuidaore.git
+cd kuidaore
+scripts/setup_kuidaore.sh
+scripts/start_kuidaore.sh
 ```
 
-**What `launch_chrome_debug.sh` actually does, and why:** it quits Chrome,
-copies your real profile to `~/.kuidaore/chrome-profile` (outside this
-repo, cache directories excluded so it stays fast), and relaunches Chrome
-against that copy with remote debugging enabled. The copy carries your
-real cookies and saved logins so Google Maps opens already signed in.
+Open [http://localhost:3000](http://localhost:3000). Keep the launcher Terminal
+open while using the dashboard; `Control-C` stops both local services.
 
-**This copy contains your cookies and saved passwords.** Rather than let
-that sit on disk between runs, it's **wipe-after-use**: `cli.py ingest`
-wipes `~/.kuidaore/chrome-profile` and kills the debug Chrome process as
-soon as it finishes (success or failure) via `scripts/cleanup_chrome_debug.sh`.
-It only exists for the duration of one ingestion run. The future Booker
-(not built yet) is expected to follow the same pattern rather than treat
-this copy as reusable long-lived state.
+The seeded `Tokyo · Demo` trip uses fictional restaurants, synthetic transit
+times, an empty contact profile, and `example.com` as its only reservation URL.
+The dashboard and API both block demo-trip mutations and all model, Google, and
+reservation-provider actions for that trip.
 
-### One-time cleanup of Starred places
+## Use it with your own trip
 
-Google's built-in **Starred places** is a global everything-list. Use the
-resumable migration command once to build a smaller custom list containing
-only food places whose detail-page address is in Japan:
+The real workflow is intentionally more involved because it operates on your
+accounts and can eventually create reservations.
+
+1. Run the setup script above.
+2. Copy `.env.example` to `.env`.
+3. Sign into the local `claude` CLI or configure `ANTHROPIC_API_KEY`.
+4. Configure `GOOGLE_MAPS_API_KEY` for Places and Routes enrichment.
+5. Sign into Google Maps and reservation providers in Chrome.
+6. Start Kuidaore, create a trip, and explicitly approve each disclosed
+   browser/provider action.
+
+The recurring saved-list source is **Japan List**. The original Starred Places
+migration remains only as a resumable maintenance command.
+
+## Workflow and safety model
+
+```mermaid
+flowchart LR
+    A["Japan List"] --> B["Ingestion cache"]
+    B --> C["Curator proposal"]
+    C --> D{"Approve selection"}
+    D --> E["Transit + Planner"]
+    E --> F{"Approve itinerary"}
+    F --> G["Booker discovery"]
+    G --> H{"Share profile / GO_BOOK"}
+    H --> I{"Submit one reservation"}
+```
+
+Agents propose; deterministic code validates. A successful model response is
+never treated as sufficient evidence by itself. Booking is split into distinct
+steps:
+
+1. Read-only reservation-path discovery.
+2. Read-only availability and field inspection.
+3. Profile staging after destination-specific disclosure.
+4. `GO_BOOK` authorization for the reviewed itinerary.
+5. Separate confirmation for each final submission.
+6. Confirmation-reference capture; ambiguity becomes `needs_user`.
+7. Separate destructive confirmation for cancellation.
+
+For V1, the Booker chooses the cheapest valid course when a course is required.
+It never invents profile details, phone numbers, availability, or booking
+confirmation.
+
+## Agent Control Room and evals
+
+The dashboard lets you inspect and edit each agent's prompt/model, run fixed
+property evals, compare results by prompt fingerprint, review operational
+latency/status, and restore a prior prompt version.
+
+Current deterministic suites cover:
+
+- Curator price mix, must-includes, uniqueness, and cuisine-family variety.
+- Planner exact membership, hours, dates, durations, and transit feasibility.
+- Booker classification, reservation URLs, confirmation evidence, and PII
+  redaction.
+- Ingestion unique IDs, food-only filtering, and Japan coordinate bounds.
+
+See [eval architecture](docs/evals-and-observability.md) and the
+[V1 product roadmap](docs/product-roadmap.md).
+
+## Local data and recovery
+
+Private state lives under gitignored `data/`. Profile files and backups are
+owner-readable only. The dashboard Settings tab can create and restore a local
+backup; every restore first creates a safety backup.
 
 ```bash
-scripts/launch_chrome_debug.sh
-python cli.py curate-japan-list                  # read-only candidate scan
-scripts/launch_chrome_debug.sh
-python cli.py curate-japan-list --apply          # writes one batch of 10, then stops
-python cli.py curate-japan-list --status         # no Chrome needed
+python cli.py backup create --label manual
+python cli.py backup list
+python cli.py backup restore <filename.zip> --confirm RESTORE_LOCAL_BACKUP
 ```
 
-Progress is checkpointed under `data/curation/` after every batch. The
-default one-batch limit prevents another unbounded browser run. Relaunch
-debug Chrome and repeat `--apply` to continue, or explicitly use
-`--max-batches 0` to run all remaining batches; already-completed entries
-are skipped. Once every candidate is classified successfully, the command
-automatically changes `settings.list_name` to the short custom list, so
-future `ingest` runs read **Japan List** rather than **Starred places**.
+Backups contain private profile/trip data but never `.env`. They are local and
+permission-protected, not encrypted portable exports.
 
-`--apply` is deliberately required because this command changes your real
-Google Maps account. The normal `ingest` command remains read-only.
+## Development and verification
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+npm --prefix dashboard-ui run lint
+npm --prefix dashboard-ui test
+scripts/doctor.sh
+```
+
+The V1 suite includes Python unit/API/provider-contract tests, frontend
+workflow contracts, lint, a production build, a dependency doctor, and live
+localhost smoke checks.
 
 ## Project layout
 
-- `agents/*.md` — each agent's system prompt, edited as plain markdown
-  (prompt is data, not code — see PRP §6). `agents/models.json` maps each
-  agent to a model ID.
-- `core/` — data models (`Place`, `Trip`, `Settings`) and their JSON-file
-  persistence under `data/`.
-- `ingestion/` — the Google Maps ingestion agent and its Chrome MCP wiring.
-- `scripts/` — Chrome debug-profile launch/cleanup.
-- `cli.py` — the only interface right now; stands in for the dashboard.
+- `agents/` — editable agent instructions and model configuration.
+- `core/` — domain models, validation, state, backups, and orchestration.
+- `dashboard/` — loopback-only Starlette API.
+- `dashboard-ui/` — local React dashboard.
+- `ingestion/` and `enrichment/` — Google Maps/Places/Routes adapters.
+- `evals/` — version-controlled eval definitions.
+- `tests/fixtures/providers/` — sanitized provider field contracts.
+- `scripts/` — setup, startup, diagnostics, and temporary Chrome profile tools.
+- `docs/` — roadmap, threat model, provider matrix, demo script, and walkthrough.
 
-## Security notes
+## Security boundary
 
-- `.env` is gitignored — never commit API keys.
-- `data/` is gitignored — it's your personal trip/place data, not source.
-- The ingestion agent runs with `permission_mode="bypassPermissions"`, but
-  that's only safe because it's paired with `tools=[]` (disables every
-  built-in Claude Code tool — Bash, Write, Edit, Task, everything) and
-  `strict_mcp_config=True` (ignores this machine's other configured MCP
-  servers, e.g. any unrelated ones in your Claude Desktop config). The
-  agent's effective surface is two browser tools (`navigate`, `evaluate`)
-  from the one MCP server explicitly passed in; the slim server's screenshot
-  tool is explicitly denied —
-  see `ingestion/browser_ingest.py`. `bypassPermissions` alone, without
-  `tools=[]`, would leave the full built-in toolset reachable — this was
-  caught on a live test run and is why both are required together, not
-  bypassPermissions on its own. This combination is **not** meant to carry
-  over unexamined to the future Booker, which needs its own scoped tool
-  set for whatever booking-site actions it performs.
+- The private API binds only to `127.0.0.1` with narrow CORS origins.
+- `.env`, `data/`, temporary browser profiles, logs, and backups are not
+  committed.
+- Raw contact values never enter agent prompts or run history.
+- Passwords, OTPs, card numbers, and CVCs remain provider/Chrome-owned.
+- Temporary Chrome profile copies are wiped after ingestion or booking work.
+- Providers whose terms prohibit proxy booking are forced to manual handoff.
+
+Read the complete [threat model](docs/threat-model.md) before extending browser
+permissions or adding a provider adapter.
+
+## V1 scope and limitations
+
+Tabelog has confirmed-submission evidence, Hot Pepper has staging evidence,
+OMAKASE has authenticated exact-availability evidence, and TableCheck has a
+sanitized adapter contract. Real submissions, profile transmission to a new
+provider, payment-bearing actions, and cancellations remain deliberately gated.
+
+Kuidaore is a personal research/portfolio project, not a hosted booking service.
+Users are responsible for provider terms, reservation details, cancellation
+policies, fees, and all final external actions.
+
+## Documentation
+
+- [Product requirements](PRP.md)
+- [V1 closeout report](docs/v1-closeout-report.md)
+- [Provider readiness](docs/provider-readiness.md)
+- [Threat model](docs/threat-model.md)
+- [Portfolio walkthrough](docs/portfolio-walkthrough.md)
+- [Demo recording script](docs/demo-recording-script.md)
+
+## License
+
+MIT — see [LICENSE](LICENSE).

@@ -94,7 +94,7 @@ async def ingest_google_maps_list(trip_id: str, list_name: str) -> IngestResult:
             disallowed_tools=["mcp__chrome-devtools__screenshot"],
             # Now genuinely scoped to two read-only browser tools (see above)
             # rather than the full built-in toolset — see README "Security
-            # notes". Still not a precedent for the future Booker.
+            # notes". Still not a precedent for the Booker workflow.
             permission_mode="bypassPermissions",
             # Generous: a live run against a real (large) saved list showed
             # scrolling alone can take dozens of turns before the list

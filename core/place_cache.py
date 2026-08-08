@@ -31,12 +31,18 @@ def save_places(trip_id: str, places: list[Place]) -> list[Place]:
     set_pinned() (the dashboard/CLI pin action) does — so a re-ingest can
     never silently unpin something the user locked in."""
     existing = {p.id: p for p in load_places(trip_id)}
-    merged = [
-        place.model_copy(update={"pinned": existing[place.id].pinned})
-        if place.id in existing
-        else place
-        for place in places
-    ]
+    enriched_fields = ("address", "price_level", "hours", "lat", "lng")
+    merged = []
+    for place in places:
+        previous = existing.get(place.id)
+        if previous is None:
+            merged.append(place)
+            continue
+        updates = {"pinned": previous.pinned}
+        for field in enriched_fields:
+            if getattr(place, field) is None and getattr(previous, field) is not None:
+                updates[field] = getattr(previous, field)
+        merged.append(place.model_copy(update=updates))
     _write(trip_id, merged)
     return merged
 

@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from core.models import Trip
+from core.models import PriceMixTier, Trip
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 TRIPS_DIR = DATA_DIR / "trips"
@@ -17,6 +17,7 @@ def create_trip(
     end_date: date,
     area: str = "Tokyo",
     staying_at: str | None = None,
+    party_size: int = 2,
 ) -> Trip:
     trip = Trip(
         id=str(uuid.uuid4()),
@@ -25,8 +26,12 @@ def create_trip(
         end_date=end_date,
         area=area,
         staying_at=staying_at,
+        party_size=party_size,
     )
     save_trip(trip)
+    from core.booking_profile_store import initialize_trip_booking_profile
+
+    initialize_trip_booking_profile(trip.id)
     return trip
 
 
@@ -52,3 +57,26 @@ def list_trips() -> list[Trip]:
         if path.exists():
             trips.append(Trip.model_validate_json(path.read_text()))
     return trips
+
+
+def set_price_mix(trip_id: str, tiers: list[PriceMixTier]) -> Trip:
+    trip = load_trip(trip_id).model_copy(update={"price_mix": tiers})
+    save_trip(trip)
+    return trip
+
+
+def set_party_size(trip_id: str, party_size: int) -> Trip:
+    if party_size < 1:
+        raise ValueError("Party size must be at least 1.")
+    trip = load_trip(trip_id).model_copy(update={"party_size": party_size})
+    save_trip(trip)
+    return trip
+
+
+def update_trip(trip_id: str, **changes) -> Trip:
+    trip = load_trip(trip_id).model_copy(update=changes)
+    trip = Trip.model_validate(trip.model_dump())
+    if trip.end_date < trip.start_date:
+        raise ValueError("Trip end date must be on or after its start date.")
+    save_trip(trip)
+    return trip

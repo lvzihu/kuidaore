@@ -1,0 +1,6 @@
+[
+  {"id":"price-mix","type":"deterministic","property":"Selection satisfies configured budget-tier allocation."},
+  {"id":"must-includes","type":"deterministic","property":"Every pinned place is selected."},
+  {"id":"unique-selection","type":"deterministic","property":"No place is selected more than once."},
+  {"id":"cuisine-family-variety","type":"deterministic","property":"Selection contains at least four normalized cuisine families when five places are requested, with duplicate families reported."}
+]

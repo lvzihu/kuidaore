@@ -1,7 +1,7 @@
-# PRP — Kuidaore (working title)
+# PRP — Kuidaore V1
 ### *A personal AI agent that turns your saved Tokyo food list into a booked, day-by-day eating plan.*
 
-> **Working title:** *Kuidaore* (食い倒れ — Osaka slang for "eat till you drop"). Swap freely.
+> **Product name:** *Kuidaore* (食い倒れ — Osaka slang for "eat till you drop").
 > **Status:** v1 scope, personal tool. No accounts, no multi-user, Tokyo-only.
 > **Build target:** local app on your Mac, built in **Claude Code** using the **Claude Agent SDK**. *Not* Lovable — this must drive your own browser, which a hosted app can't do.
 
@@ -133,6 +133,9 @@ Layout: your places on a **map + itinerary timeline**, with agents shown as calm
 - Group trips / sharing.
 - Full **eval-authoring UI** in the Agent Control Room (v1 keeps evals a simple runnable list; the rich editor is future).
 - Prompt version history / one-click revert in the Control Room.
+- Per-trip reservation course preferences and dashboard course comparison;
+  v1 automatically selects the cheapest valid course and reports it before
+  submission.
 
 ---
 

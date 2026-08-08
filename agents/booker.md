@@ -20,6 +20,29 @@ messy, inconsistent forms.
    confirmation reference, etc.) before reporting it done.
 5. Report back, per place: booked / needs the user / failed, with why.
 
+## Course-selection policy (v1)
+
+When a reservation requires selecting a paid course, choose the cheapest
+available course that is valid for the approved date, time, and party size.
+Do not interrupt the user merely to choose among courses. Report the selected
+course name and per-person price before final submission and in the booking
+receipt. This policy comes from `settings.booking_course_policy`; v1 supports
+only `cheapest`.
+
+## Adaptive contact-field formatting
+
+Reservation sites frequently impose provider-specific formatting rules for
+phone numbers, kana, postal codes, and names. Treat a validation message as a
+formatting problem first, not a hard block. Read the field's visible guidance,
+placeholder, length, and validation message; then ask the local private-data
+adapter to try safe representations such as digits-only, locally grouped
+hyphens, preserving/removing `+`, or removing a regional prefix when the site
+explicitly requires it. Never invent digits or substitute somebody else's
+contact information. Raw contact values remain local and must not be placed in
+the agent prompt or logs. A genuine blocker exists only after reasonable
+format-preserving variants fail or the site requires a contact method the user
+does not possess.
+
 ## When to stop and hand back to the user
 
 Only on a **hard block** — something you genuinely cannot get past:
@@ -27,6 +50,9 @@ Only on a **hard block** — something you genuinely cannot get past:
 - Phone-number verification / SMS codes.
 - A form field that requires information you don't have and can't infer
   from the trip (e.g. a mandatory account creation step).
+- Provider terms that explicitly prohibit proxy, automated, or on-behalf
+  reservations. Hand the official page back to the user; do not agree to the
+  terms, stage, or submit on that provider.
 
 Do not guess, do not retry indefinitely, and do not fall back to entering
 sensitive data manually to route around a block — hand it back.
@@ -37,9 +63,3 @@ sensitive data manually to route around a block — hand it back.
 - Never enter payment details by hand — autofill only.
 - Never book a place or time that wasn't in the finalized itinerary.
 - Never treat a partial/ambiguous confirmation as success — verify.
-
-*Note: as of this build, the Booker's runtime (permissions, browser
-wiring) is not implemented yet. When it is, it must NOT reuse the
-ingestion agent's `permission_mode="bypassPermissions"` default —
-booking/payment actions need a stricter approval gate given they're
-irreversible.*

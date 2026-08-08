@@ -1,0 +1,4 @@
+[
+  {"id":"deterministic-feasibility","type":"deterministic","property":"Dates, hours, durations, membership, and transit gaps are feasible."},
+  {"id":"complete-membership","type":"deterministic","property":"Planner schedules every approved place exactly once."}
+]

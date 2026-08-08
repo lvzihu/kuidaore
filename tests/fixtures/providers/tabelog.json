@@ -1,0 +1,7 @@
+{
+  "provider": "tabelog",
+  "validated_stage": "confirmed_submission",
+  "required_profile_fields": ["first_name", "last_name", "first_name_kana", "last_name_kana", "phone", "email"],
+  "account_fields": [],
+  "payment_may_be_required": false
+}

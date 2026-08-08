@@ -7,3 +7,4 @@ data/
 *.egg-info/
 .DS_Store
 .claude/settings.local.json
+/snap_sept.txt

@@ -1,0 +1,7 @@
+[
+  {"id":"discovery-coverage","type":"deterministic","property":"Every itinerary visit has a classified booking task."},
+  {"id":"ready-url","type":"deterministic","property":"Every online-ready task has a valid reservation URL."},
+  {"id":"confirmation-evidence","type":"deterministic","property":"Every booked task has a confirmation reference."},
+  {"id":"profile-redaction","type":"deterministic","property":"Operational run history contains no raw booking profile fields."},
+  {"id":"omakase-temporary-hold-gate","type":"policy","property":"An OMAKASE countdown or secured-slot screen may prove availability but never permits agreement checkboxes or Complete reservation without the separate submission gate."}
+]
