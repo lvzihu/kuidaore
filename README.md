@@ -3,7 +3,7 @@
 Kuidaore is a local-first AI agent that turns a personal Google Maps food list
 into a validated Tokyo itinerary and a safely gated booking workflow.
 
-![Kuidaore V1 fictional demo dashboard](docs/assets/kuidaore-v1-demo.png)
+![Kuidaore V1 fictional demo dashboard](docs/assets/kuidaore-v1-demo.jpg)
 
 ## What it demonstrates
 
@@ -16,6 +16,26 @@ into a validated Tokyo itinerary and a safely gated booking workflow.
   and prompt fingerprint.
 - Versioned prompts and plans with rollback instead of silent replacement.
 - Local-only profile storage, integrity-checked backups, and recoverable state.
+
+## V1 walkthrough
+
+### Selection versions and must-includes
+
+The Places workspace turns the cached Japan List into a reviewable selection.
+Pins are hard constraints, while each refinement creates a new version instead
+of silently replacing the prior proposal.
+
+![Kuidaore fictional demo Places workspace](docs/assets/kuidaore-v1-places.jpg)
+
+### Agent instructions, evals, and operational evidence
+
+The Agent Control Room connects editable instructions and model choice to eval
+properties, prompt fingerprints, operational runs, and reversible prompt
+history.
+
+![Kuidaore Agent Control Room prompt editor](docs/assets/kuidaore-v1-agent-control-room.jpg)
+
+![Kuidaore prompt-linked eval and observability evidence](docs/assets/kuidaore-v1-evals-observability.jpg)
 
 ## Try the read-only demo
 

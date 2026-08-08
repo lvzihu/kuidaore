@@ -59,7 +59,9 @@ Return to Trip and finish on the demo banner.
 
 ## Repository presentation
 
-- Use `docs/assets/kuidaore-v1-demo.png` as the README hero image.
+- Use `docs/assets/kuidaore-v1-demo.jpg` as the README hero image. The Places,
+  Agent Control Room, and eval-observability screenshots provide the supporting
+  walkthrough visuals.
 - Export the recording at 1080p.
 - Host the full video on Loom, YouTube, or a portfolio site; link it near the
   screenshot instead of committing a large video binary to Git.
